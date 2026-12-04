@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `cUserModify` actions were counted as `other`; they now have their own `type` label under the `settings` category
+
+### Changed
+
+- Upgraded dependencies:
+  - Go 1.27.4 (GO-2026-6859)
+
 ## [2.6.2] - 2026-10-27
 
 Ports upstream v4.1.14 to v4.1.17.

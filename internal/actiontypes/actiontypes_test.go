@@ -13,6 +13,8 @@ func TestNormalize(t *testing.T) {
 		"cDeposit2":         "cDeposit2",
 		"govPropose":        "govPropose",
 		"govVote":           "govVote",
+		"cUserModify":       "cUserModify",
+		"cUserModify2":      Other,
 		"cDeposit3":         Other,
 		"":                  Other,
 		"bogusAction":       Other,
@@ -37,6 +39,7 @@ func TestCategory(t *testing.T) {
 		"cDeposit2":         "transfer",
 		"govPropose":        "governance",
 		"govVote":           "governance",
+		"cUserModify":       "settings",
 		Other:               Other,
 	} {
 		if got := Category(action); got != want {

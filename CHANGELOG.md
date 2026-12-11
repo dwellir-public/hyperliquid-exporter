@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded dependencies:
+  - Go 1.27.5 (GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, GO-2026-7052)
+  - golangci-lint 2.16.0
+  - OpenTelemetry 1.48.0 (Prometheus exporter 0.70.0), which drops the vulnerable golang.org/x/net 0.61.0 (GO-2026-7051, GO-2026-7052)
+
 ## [2.6.3] - 2026-12-04
 
 Ports upstream v4.1.18.

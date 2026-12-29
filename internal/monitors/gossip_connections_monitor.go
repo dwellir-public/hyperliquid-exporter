@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -64,12 +65,6 @@ func NewGossipConnectionsMonitor(cfg *config.Config, registerPeer func(string, p
 func StartGossipConnectionsMonitor(ctx context.Context, cfg *config.Config, errCh chan<- error, registerPeer func(string, peermon.PeerDirection)) {
 	m := NewGossipConnectionsMonitor(cfg, registerPeer)
 
-	if _, err := os.Stat(m.dir); os.IsNotExist(err) {
-		logger.InfoComponent("gossip", "Gossip connections directory not found, monitoring disabled: %s", m.dir)
-		metrics.SetSourceUp(gossipConnectionsStream, false)
-		return
-	}
-
 	logger.InfoComponent("gossip", "Starting gossip connections monitor")
 	m.monitor(ctx, errCh)
 }
@@ -88,6 +83,8 @@ func (m *GossipConnectionsMonitor) monitor(ctx context.Context, errCh chan<- err
 		} else {
 			m.tail.offset = newOffset
 		}
+	} else {
+		metrics.SetSourceUp(gossipConnectionsStream, false)
 	}
 
 	for {
@@ -97,7 +94,7 @@ func (m *GossipConnectionsMonitor) monitor(ctx context.Context, errCh chan<- err
 			return
 		case <-ticker.C:
 			filePath, err := utils.LatestFile(m.dir)
-			if err != nil {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				logger.ErrorComponent("gossip", "Error getting latest gossip connections file: %v", err)
 				metrics.SetSourceUp(gossipConnectionsStream, false)
 				continue

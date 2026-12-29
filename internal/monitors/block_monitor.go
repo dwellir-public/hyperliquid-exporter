@@ -30,41 +30,22 @@ func StartBlockMonitor(ctx context.Context, cfg config.Config, errCh chan<- erro
 	lastBlockTimes = cache.NewLRUCache(10, 0)      // No TTL, just size limit
 	blockHeightsByState = cache.NewLRUCache(10, 0) // No TTL, just size limit
 
-	// check if new dual-state directories exist
-	fastDir := filepath.Join(cfg.NodeHome, "data", "node_fast_block_times")
-	slowDir := filepath.Join(cfg.NodeHome, "data", "node_slow_block_times")
-	oldDir := filepath.Join(cfg.NodeHome, "data", "block_times")
-
-	fastExists := false
-	slowExists := false
-	oldExists := false
-
-	if _, err := os.Stat(fastDir); err == nil {
-		fastExists = true
-	}
-	if _, err := os.Stat(slowDir); err == nil {
-		slowExists = true
-	}
-	if _, err := os.Stat(oldDir); err == nil {
-		oldExists = true
+	missing := func(dir string) bool {
+		_, err := os.Stat(filepath.Join(cfg.NodeHome, "data", dir))
+		return err != nil
 	}
 
-	// if new directories exist, use dual-state monitoring
-	if fastExists || slowExists {
-		logger.InfoComponent("core", "Detected new dual-state block time directories")
-		if fastExists {
-			safego.Go("core", func() { monitorBlockState(ctx, cfg, errCh, "fast", "node_fast_block_times") })
-		}
-		if slowExists {
-			safego.Go("core", func() { monitorBlockState(ctx, cfg, errCh, "slow", "node_slow_block_times") })
-		}
-	} else if oldExists {
-		// fallback to old single-directory format for backward compatibility
+	// fall back to the old single-directory format only when it is the only one present
+	if missing("node_fast_block_times") && missing("node_slow_block_times") && !missing("block_times") {
 		logger.InfoComponent("core", "Using legacy single block_times directory (node not yet upgraded)")
 		safego.Go("core", func() { monitorLegacyBlockState(ctx, cfg, errCh) })
-	} else {
-		logger.WarningComponent("core", "No block time directories found - block monitoring disabled")
+		return
 	}
+
+	// hl-node creates these directories after its first start, which can be
+	// after the exporter's; the tailers wait for them to appear
+	safego.Go("core", func() { monitorBlockState(ctx, cfg, errCh, "fast", "node_fast_block_times") })
+	safego.Go("core", func() { monitorBlockState(ctx, cfg, errCh, "slow", "node_slow_block_times") })
 }
 
 func monitorBlockState(ctx context.Context, cfg config.Config, _ chan<- error, stateType string, dirName string) {

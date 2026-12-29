@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -309,4 +310,35 @@ func TestProcessGossipFile_MalformedSnapshotKeepsState(t *testing.T) {
 	require.Contains(t, m.knownChildPeers, "10.0.0.1")
 	// still connected: the malformed line must not have marked it absent
 	assert.True(t, m.knownChildPeers["10.0.0.1"].lastSeen.After(time.Now().Add(-time.Minute)))
+}
+
+// On a new node the exporter can start before hl-node has created its log
+// directories.
+func TestGossipMonitors_DirectoriesAppearLater(t *testing.T) {
+	initTestMetrics(t)
+	cfg := &config.Config{NodeHome: t.TempDir()}
+	logs := filepath.Join(cfg.NodeHome, "data", "node_logs")
+
+	synctest.Test(t, func(t *testing.T) {
+		var rpc, conns []string
+		traffic := &recordingConsumer{}
+		go StartGossipMonitor(t.Context(), cfg, nil, func(ip string, _ peermon.PeerDirection) { rpc = append(rpc, ip) })
+		go StartGossipConnectionsMonitor(t.Context(), cfg, nil, func(ip string, _ peermon.PeerDirection) { conns = append(conns, ip) })
+		go StartTCPTrafficMonitor(t.Context(), cfg, traffic)
+
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		writeGossipFile(t, filepath.Join(logs, "gossip_rpc", "hourly", "20260330"),
+			fmt.Sprintf(`["%s",["incoming request","10.0.0.1:57648",false]]`, recentTS(10)))
+		writeGossipFile(t, filepath.Join(logs, "gossip_connections", "hourly", "20260330"),
+			`["2026-03-30T05:00:09.841",["verified gossip rpc",{"Ip":"10.0.0.2"}]]`)
+		writeGossipFile(t, filepath.Join(cfg.NodeHome, "data", "tcp_traffic", "hourly", "20260330"),
+			`["2026-03-30T06:00:00.000",[[["In","10.0.0.3",4001],1.5]]]`)
+		time.Sleep(time.Minute)
+		synctest.Wait()
+
+		assert.Equal(t, []string{"10.0.0.1"}, rpc)
+		assert.Equal(t, []string{"10.0.0.2"}, conns)
+		assert.Len(t, traffic.records, 1)
+	})
 }

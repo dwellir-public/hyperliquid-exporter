@@ -2,9 +2,14 @@ package monitors
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/validaoxyz/hyperliquid-exporter/internal/cache"
+	"github.com/validaoxyz/hyperliquid-exporter/internal/config"
 )
 
 func initBlockGlobals(t *testing.T) {
@@ -201,4 +206,45 @@ func TestParseLegacyBlockTimeLine(t *testing.T) {
 			}
 		})
 	}
+}
+
+// On a new node the exporter can start before hl-node has created its block
+// time directories.
+func TestStartBlockMonitor_DirectoriesAppearLater(t *testing.T) {
+	initBlockGlobals(t)
+	home := t.TempDir()
+
+	synctest.Test(t, func(t *testing.T) {
+		StartBlockMonitor(t.Context(), config.Config{NodeHome: home}, nil)
+		synctest.Wait()
+
+		files := map[string]string{}
+		for state, dir := range map[string]string{"fast": "node_fast_block_times", "slow": "node_slow_block_times"} {
+			hourly := filepath.Join(home, "data", dir, "hourly", "20250101")
+			if err := os.MkdirAll(hourly, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			files[state] = filepath.Join(hourly, "0")
+			appendFile(t, files[state], `{"height":100,"block_time":"2025-01-01T00:00:00.000000000","apply_duration":0.001}`+"\n")
+		}
+
+		// long enough for the tailers to find the files and seek to their end
+		time.Sleep(time.Minute)
+		for _, file := range files {
+			appendFile(t, file, `{"height":101,"block_time":"2025-01-01T00:00:01.000000000","apply_duration":0.001}`+"\n")
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+
+		for state := range files {
+			heights, ok := blockHeightsByState.Get(state)
+			if !ok {
+				t.Errorf("no %s blocks read", state)
+				continue
+			}
+			if got := heights.([]int64); len(got) != 1 || got[0] != 101 {
+				t.Errorf("%s heights = %v, want [101]", state, got)
+			}
+		}
+	})
 }

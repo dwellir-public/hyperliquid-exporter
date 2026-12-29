@@ -2,6 +2,7 @@ package replica
 
 import (
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 )
@@ -196,7 +197,7 @@ func TestBundleOperationCounting(t *testing.T) {
 	operationCounts := make(map[string]int)
 	var totalActions, totalOps int
 
-	if err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
+	if _, err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
 		t.Fatal(err)
 	}
 	if actionCounts[ActionTypeOrder] != 1 {
@@ -221,7 +222,7 @@ func TestBundleEmptyType(t *testing.T) {
 	operationCounts := make(map[string]int)
 	var totalActions, totalOps int
 
-	if err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
+	if _, err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
 		t.Fatal(err)
 	}
 	if actionCounts[ActionTypeOther] != 1 {
@@ -231,9 +232,15 @@ func TestBundleEmptyType(t *testing.T) {
 
 func TestBundleMalformedSkipped(t *testing.T) {
 	p := NewParser(1)
-	// first pair is invalid JSON, second is valid
+	// only the last pair is readable
 	bundles := json.RawMessage(`[
 		"not-an-array",
+		["short"],
+		["hash1", 7],
+		["hash1", {"signed_actions": 7}],
+		["hash1", {"signed_actions": null}],
+		["hash1", {"renamed": [{"action": {"type": "noop"}}]}],
+		["empty", {"signed_actions": []}],
 		["hash2", {
 			"signed_actions": [
 				{"action": {"type": "order", "orders": [{"o":1}]}}
@@ -245,8 +252,12 @@ func TestBundleMalformedSkipped(t *testing.T) {
 	operationCounts := make(map[string]int)
 	var totalActions, totalOps int
 
-	if err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
+	malformed, err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if malformed != 6 {
+		t.Errorf("malformed = %d, want 6", malformed)
 	}
 	if totalActions != 1 {
 		t.Errorf("totalActions = %d, want 1 (malformed should be skipped)", totalActions)
@@ -316,12 +327,84 @@ func TestBundleNewActionTypes(t *testing.T) {
 	actionCounts := make(map[string]int)
 	operationCounts := make(map[string]int)
 	var totalActions, totalOps int
-	if err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
+	if _, err := p.parseActionBundles(bundles, actionCounts, operationCounts, &totalActions, &totalOps); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"outcomeDeploy", "trailingStop", ActionTypeOther} {
 		if actionCounts[want] != 1 {
 			t.Errorf("actionCounts[%s] = %d, want 1 (all: %v)", want, actionCounts[want], actionCounts)
 		}
+	}
+}
+
+// hl-node writes signed actions in the full {"action":...} shape or the
+// compact {"a":...,"A":...} one, and both can sit in the same bundle.
+func TestExtractSignedActionShapes(t *testing.T) {
+	for name, tc := range map[string]struct {
+		actions   string
+		counts    map[string]int
+		ops       map[string]int
+		malformed int
+	}{
+		"full": {
+			actions: `{"action":{"type":"order","orders":[{},{}]},"nonce":1}`,
+			counts:  map[string]int{"order": 1},
+			ops:     map[string]int{"order": 2},
+		},
+		"compact": {
+			actions: `{"a":{"type":"order","orders":[{},{}]},"k":"k","u":"u","n":1,"e":null,"l":null,"A":{"1":{}}},
+				{"a":{"type":"batchModify","modifies":[{},{},{}]},"A":{}}`,
+			counts: map[string]int{"order": 1, "batchModify": 1},
+			ops:    map[string]int{"order": 2, "batchModify": 3},
+		},
+		"auth never read as the action": {
+			actions: `{"A":{"type":"cancel"},"a":{"type":"noop"}},{"a":{"type":"noop"},"A":{"type":"cancel"}}`,
+			counts:  map[string]int{"noop": 2},
+			ops:     map[string]int{"noop": 2},
+		},
+		"mixed": {
+			actions: `{"action":{"type":"noop"}},{"a":{"type":"setAuthState","slh":null},"A":{"1":{}}}`,
+			counts:  map[string]int{"noop": 1, "setAuthState": 1},
+			ops:     map[string]int{"noop": 1, "setAuthState": 1},
+		},
+		"unknown type is not malformed": {
+			actions: `{"a":{"type":"futureAction"},"A":{}}`,
+			counts:  map[string]int{"other": 1},
+			ops:     map[string]int{"other": 1},
+		},
+		"unreadable operation list counts as one": {
+			actions:   `{"a":{"type":"batchModify","modifies":false},"A":{}},{"a":{"type":"order","o":[{},{}]},"A":{}},{"a":{"type":"twapOrder","twap":{}},"A":{}}`,
+			counts:    map[string]int{"batchModify": 1, "order": 1, "twapOrder": 1},
+			ops:       map[string]int{"batchModify": 1, "order": 1, "twapOrder": 1},
+			malformed: 2,
+		},
+		"unreadable actions keep the rest of the bundle": {
+			actions:   `{"action":{"type":"noop"}},{"action":42},{"a":{"type":7},"A":{}},{"A":{"type":"noop"}},{"x":{"type":"noop"}},9`,
+			counts:    map[string]int{"noop": 1, "other": 5},
+			ops:       map[string]int{"noop": 1, "other": 5},
+			malformed: 5,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := NewParser(1)
+			block, err := p.ParseBlockFromLine([]byte(`{"abci_block":{"time":"2026-12-20T22:00:00","round":101,"proposer":"0xabc","signed_action_bundles":[["hash",{"signed_actions":[` + tc.actions + `]}]]}}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer p.ReturnBlock(block)
+			m, err := p.ExtractMetrics(block)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(m.ActionCounts, tc.counts) {
+				t.Errorf("ActionCounts = %v, want %v", m.ActionCounts, tc.counts)
+			}
+			if !maps.Equal(m.OperationCounts, tc.ops) {
+				t.Errorf("OperationCounts = %v, want %v", m.OperationCounts, tc.ops)
+			}
+			if m.Malformed != tc.malformed {
+				t.Errorf("Malformed = %d, want %d", m.Malformed, tc.malformed)
+			}
+		})
 	}
 }

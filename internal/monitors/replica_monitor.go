@@ -125,6 +125,13 @@ func (m *ReplicaMonitor) streamLoop(ctx context.Context) {
 
 // processes metrics from a single block
 func (m *ReplicaMonitor) processBlock(block *replica.BlockMetrics) {
+	// counted here rather than returned to the tailer: the block is still
+	// published, so the source must not age as if it had been rejected
+	if block.Malformed > 0 {
+		logger.DebugComponent("replica", "Round %d: %d unreadable bundles or actions", block.Round, block.Malformed)
+		metrics.IncrementParseErrors(replicaStream, "shape")
+	}
+
 	m.mu.Lock()
 	defer m.mu.Unlock()
 

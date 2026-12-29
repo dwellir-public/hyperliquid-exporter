@@ -96,6 +96,7 @@ type BlockMetrics struct {
 	ActionCounts    map[string]int
 	TotalOperations int            // new: total individual operations
 	OperationCounts map[string]int // new: operations by type
+	Malformed       int            // bundles or actions that could not be fully read
 	ProcessDuration time.Duration
 }
 

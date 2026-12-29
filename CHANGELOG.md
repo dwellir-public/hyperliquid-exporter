@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Ports upstream v4.1.19 to v4.1.20.
+
 ### Changed
 
+- `hl_exporter_parse_errors_total` now counts `replica_cmds` blocks that contain unreadable bundles or actions; the rest of the block is still counted
 - Upgraded dependencies:
   - Go 1.27.5 (GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051, GO-2026-7052)
   - golangci-lint 2.16.0
@@ -17,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Core block, gossip and peer traffic metrics stayed missing until a restart when the exporter started before hl-node had created their directories
+- Replica actions in hl-node's compact format were counted as single `other` operations; they now count under their own type
+- One malformed action no longer drops every other action in its bundle from the replica metrics
+- `setAuthState`, `approveAgentAndIp`, `setAgentApprovedIp` and `setBroadcasterValidator` actions were counted as `other`; they now have their own `type` label under the `settings` category
 
 ## [2.6.3] - 2026-12-04
 

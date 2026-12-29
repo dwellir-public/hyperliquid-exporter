@@ -84,6 +84,8 @@ func (m *GossipMonitor) monitorGossipLogs(ctx context.Context, errCh chan<- erro
 		} else {
 			m.tail.offset = newOffset
 		}
+	} else {
+		metrics.SetSourceUp(gossipRPCStream, false)
 	}
 
 	for {

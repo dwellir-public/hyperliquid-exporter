@@ -201,6 +201,8 @@ func (m *TCPTrafficMonitor) monitor(ctx context.Context) {
 		} else {
 			m.tail.offset = newOffset
 		}
+	} else {
+		metrics.SetSourceUp(tcpTrafficStream, false)
 	}
 
 	for {

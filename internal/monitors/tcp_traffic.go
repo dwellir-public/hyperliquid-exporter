@@ -6,7 +6,6 @@ import (
 	"errors"
 	"math"
 	"net/netip"
-	"os"
 	"path/filepath"
 	"sort"
 	"time"
@@ -183,12 +182,6 @@ func NewTCPTrafficMonitor(cfg *config.Config, consumers ...tcpTrafficConsumer) *
 
 func StartTCPTrafficMonitor(ctx context.Context, cfg *config.Config, consumers ...tcpTrafficConsumer) {
 	m := NewTCPTrafficMonitor(cfg, consumers...)
-
-	if _, err := os.Stat(m.dir); os.IsNotExist(err) {
-		logger.InfoComponent("gossip", "tcp_traffic directory not found, peer discovery and parent selection disabled")
-		metrics.SetSourceUp(tcpTrafficStream, false)
-		return
-	}
 
 	logger.InfoComponent("gossip", "Starting tcp_traffic monitor")
 	m.monitor(ctx)

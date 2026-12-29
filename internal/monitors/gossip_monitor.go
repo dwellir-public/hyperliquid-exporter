@@ -3,6 +3,7 @@ package monitors
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -64,12 +65,6 @@ func NewGossipMonitor(cfg *config.Config, registerPeer func(string, peermon.Peer
 func StartGossipMonitor(ctx context.Context, cfg *config.Config, errCh chan<- error, registerPeer func(string, peermon.PeerDirection)) {
 	m := NewGossipMonitor(cfg, registerPeer)
 
-	if _, err := os.Stat(m.gossipDir); os.IsNotExist(err) {
-		logger.InfoComponent("gossip", "Gossip RPC directory not found, monitoring disabled: %s", m.gossipDir)
-		metrics.SetSourceUp(gossipRPCStream, false)
-		return
-	}
-
 	logger.InfoComponent("gossip", "Starting gossip monitor")
 	m.monitorGossipLogs(ctx, errCh)
 }
@@ -98,7 +93,7 @@ func (m *GossipMonitor) monitorGossipLogs(ctx context.Context, errCh chan<- erro
 			return
 		case <-ticker.C:
 			filePath, err := utils.LatestFile(m.gossipDir)
-			if err != nil {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
 				logger.ErrorComponent("gossip", "Error getting latest gossip file: %v", err)
 				metrics.SetSourceUp(gossipRPCStream, false)
 				continue

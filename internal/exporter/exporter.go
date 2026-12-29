@@ -102,7 +102,7 @@ func Start(ctx context.Context, cfg config.Config) {
 		logger.InfoComponent("peer-latency", "Peer latency monitor disabled")
 	}
 
-	// start gossip monitors (only run if respective log dirs exist)
+	// start gossip monitors (they wait for their log dirs to appear)
 	logger.InfoComponent("gossip", "Initializing gossip monitor...")
 	safego.Go("gossip", func() { monitors.StartGossipMonitor(monitorCtx, &cfg, gossipErrCh, registerPeer) })
 

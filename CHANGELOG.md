@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Core block metrics stayed missing until a restart when the exporter started before hl-node had created its block time directories
+- Core block, gossip and peer traffic metrics stayed missing until a restart when the exporter started before hl-node had created their directories
 
 ## [2.6.3] - 2026-12-04
 

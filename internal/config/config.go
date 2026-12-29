@@ -2,36 +2,29 @@ package config
 
 import (
 	"os"
-	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/validaoxyz/hyperliquid-exporter/internal/logger"
 )
 
 type Config struct {
-	HomeDir                string
-	NodeHome               string
-	BinaryHome             string
-	NodeBinary             string
-	Chain                  string
-	EnableEVM              bool
-	EVMBlockTypeMetrics    bool
-	EnableCoreTxMetrics    bool
-	UseLiveState           bool
-	LiveStateCheckInterval time.Duration // How often to check for updates
-	EnableReplicaMetrics   bool
-	ReplicaBufferSize      int
-	EnableValidatorRTT     bool
-	EnablePeerLatency      bool
-	EnableProcess          bool // hl-node and hl-visor liveness and resources from /proc
-	EnableChildStderr      bool // hl-visor child crash artifacts
-	EnableVisor            bool // visor sync state
-	EnableNodeState        bool // persisted node-state heights under hyperliquid_data
-	EnableDisk             bool // NODE_HOME size and filesystem capacity
-	EnableOperatorConfig   bool // file_mod_time_tracker configs, validator nodes only
-	EnableCritMsg          bool // bug! and crit! counters from crit_msg_stats
-	EnableBinaryMetrics    bool // compare local hl-visor against the published one (network)
-	LogLevel               string
+	NodeHome             string
+	BinaryHome           string
+	NodeBinary           string
+	Chain                string
+	EnableEVM            bool
+	EVMBlockTypeMetrics  bool
+	EnableReplicaMetrics bool
+	EnableValidatorRTT   bool
+	EnablePeerLatency    bool
+	EnableProcess        bool // hl-node and hl-visor liveness and resources from /proc
+	EnableChildStderr    bool // hl-visor child crash artifacts
+	EnableVisor          bool // visor sync state
+	EnableNodeState      bool // persisted node-state heights under hyperliquid_data
+	EnableDisk           bool // NODE_HOME size and filesystem capacity
+	EnableOperatorConfig bool // file_mod_time_tracker configs, validator nodes only
+	EnableCritMsg        bool // bug! and crit! counters from crit_msg_stats
+	EnableBinaryMetrics  bool // compare local hl-visor against the published one (network)
 }
 
 type Flags struct {
@@ -39,11 +32,7 @@ type Flags struct {
 	NodeBinary           string
 	Chain                string
 	EnableEVM            bool
-	EVMBlockTypeMetrics  bool
-	EnableCoreTxMetrics  bool
-	UseLiveState         bool
 	EnableReplicaMetrics bool
-	ReplicaBufferSize    int
 	EnableValidatorRTT   *bool // to distinguish between not set and false
 	EnablePeerLatency    *bool
 	EnableProcess        bool
@@ -54,7 +43,6 @@ type Flags struct {
 	EnableOperatorConfig bool
 	EnableCritMsg        bool
 	EnableBinaryMetrics  bool
-	LogLevel             string
 }
 
 // load env vars and returns a Config struct
@@ -81,41 +69,26 @@ func LoadConfig(flags *Flags) Config {
 		nodeBinary = binaryHome + "/hl-node"
 	}
 
-	// always default buffer size
-	replicaBufferSize := 8 // 8MB default
-
 	if flags == nil {
-		return Config{
-			NodeHome:               nodeHome,
-			BinaryHome:             binaryHome,
-			NodeBinary:             nodeBinary,
-			LiveStateCheckInterval: 5 * time.Second,
-			ReplicaBufferSize:      replicaBufferSize,
-		}
+		flags = &Flags{}
 	}
 
 	config := Config{
-		NodeHome:               nodeHome,
-		BinaryHome:             binaryHome,
-		NodeBinary:             nodeBinary,
-		Chain:                  flags.Chain,
-		EnableEVM:              flags.EnableEVM,
-		EVMBlockTypeMetrics:    flags.EVMBlockTypeMetrics,
-		EnableCoreTxMetrics:    flags.EnableCoreTxMetrics,
-		UseLiveState:           flags.UseLiveState,
-		LiveStateCheckInterval: 5 * time.Second,
-		EnableReplicaMetrics:   flags.EnableReplicaMetrics,
-		ReplicaBufferSize:      replicaBufferSize,
-		EnableValidatorRTT:     false,
-		EnableProcess:          flags.EnableProcess,
-		EnableChildStderr:      flags.EnableChildStderr,
-		EnableVisor:            flags.EnableVisor,
-		EnableNodeState:        flags.EnableNodeState,
-		EnableDisk:             flags.EnableDisk,
-		EnableOperatorConfig:   flags.EnableOperatorConfig,
-		EnableCritMsg:          flags.EnableCritMsg,
-		EnableBinaryMetrics:    flags.EnableBinaryMetrics,
-		LogLevel:               flags.LogLevel,
+		NodeHome:             nodeHome,
+		BinaryHome:           binaryHome,
+		NodeBinary:           nodeBinary,
+		Chain:                flags.Chain,
+		EnableEVM:            flags.EnableEVM,
+		EVMBlockTypeMetrics:  flags.EnableEVM, // block type metrics come with EVM
+		EnableReplicaMetrics: flags.EnableReplicaMetrics,
+		EnableProcess:        flags.EnableProcess,
+		EnableChildStderr:    flags.EnableChildStderr,
+		EnableVisor:          flags.EnableVisor,
+		EnableNodeState:      flags.EnableNodeState,
+		EnableDisk:           flags.EnableDisk,
+		EnableOperatorConfig: flags.EnableOperatorConfig,
+		EnableCritMsg:        flags.EnableCritMsg,
+		EnableBinaryMetrics:  flags.EnableBinaryMetrics,
 	}
 
 	if flags.NodeHome != "" {
@@ -123,19 +96,6 @@ func LoadConfig(flags *Flags) Config {
 	}
 	if flags.NodeBinary != "" {
 		config.NodeBinary = flags.NodeBinary
-	}
-	if flags.Chain != "" {
-		config.Chain = flags.Chain
-	}
-	config.EVMBlockTypeMetrics = config.EnableEVM
-	if flags.EnableCoreTxMetrics != config.EnableCoreTxMetrics {
-		config.EnableCoreTxMetrics = flags.EnableCoreTxMetrics
-	}
-	if flags.UseLiveState != config.UseLiveState {
-		config.UseLiveState = flags.UseLiveState
-	}
-	if flags.EnableReplicaMetrics != config.EnableReplicaMetrics {
-		config.EnableReplicaMetrics = flags.EnableReplicaMetrics
 	}
 	if flags.EnableValidatorRTT != nil {
 		config.EnableValidatorRTT = *flags.EnableValidatorRTT

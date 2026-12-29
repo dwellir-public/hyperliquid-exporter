@@ -120,11 +120,7 @@ func main() {
 		NodeBinary:           *nodeBinary,
 		Chain:                *chain,
 		EnableEVM:            *enableEVM,
-		EnableCoreTxMetrics:  false,
-		UseLiveState:         false,
 		EnableReplicaMetrics: *enableReplicaMetrics,
-		ReplicaBufferSize:    8,          // Always use default 8MB
-		EVMBlockTypeMetrics:  *enableEVM, // Always enable block type metrics when EVM is enabled
 		EnableValidatorRTT:   enableValidatorRTT,
 		EnablePeerLatency:    enablePeerLatency,
 		EnableProcess:        *enableProcess,

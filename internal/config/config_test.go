@@ -3,7 +3,6 @@ package config
 import (
 	"os"
 	"testing"
-	"time"
 )
 
 // chdir to a temp dir so godotenv.Load() finds no .env file
@@ -32,12 +31,6 @@ func TestDefaultsNilFlags(t *testing.T) {
 	}
 	if want := home + "/hl-node"; cfg.NodeBinary != want {
 		t.Errorf("NodeBinary = %q, want %q", cfg.NodeBinary, want)
-	}
-	if cfg.LiveStateCheckInterval != 5*time.Second {
-		t.Errorf("LiveStateCheckInterval = %v, want 5s", cfg.LiveStateCheckInterval)
-	}
-	if cfg.ReplicaBufferSize != 8 {
-		t.Errorf("ReplicaBufferSize = %d, want 8", cfg.ReplicaBufferSize)
 	}
 }
 
@@ -126,20 +119,6 @@ func TestValidatorRTTFalse(t *testing.T) {
 	}
 }
 
-func TestReplicaBufferSizeHardcoded(t *testing.T) {
-	isolateEnv(t)
-	t.Setenv("HOME", "/tmp")
-	t.Setenv("NODE_HOME", "")
-	t.Setenv("BINARY_HOME", "")
-	t.Setenv("NODE_BINARY", "")
-
-	cfg := LoadConfig(&Flags{ReplicaBufferSize: 64})
-
-	if cfg.ReplicaBufferSize != 8 {
-		t.Errorf("ReplicaBufferSize = %d, want 8 (hardcoded)", cfg.ReplicaBufferSize)
-	}
-}
-
 func TestEVMBlockTypeFollowsEVM(t *testing.T) {
 	isolateEnv(t)
 	t.Setenv("HOME", "/tmp")
@@ -147,9 +126,9 @@ func TestEVMBlockTypeFollowsEVM(t *testing.T) {
 	t.Setenv("BINARY_HOME", "")
 	t.Setenv("NODE_BINARY", "")
 
-	cfg := LoadConfig(&Flags{EnableEVM: true, EVMBlockTypeMetrics: false})
+	cfg := LoadConfig(&Flags{EnableEVM: true})
 
 	if !cfg.EVMBlockTypeMetrics {
-		t.Error("EVMBlockTypeMetrics should follow EnableEVM, not the flag")
+		t.Error("EVMBlockTypeMetrics should follow EnableEVM")
 	}
 }

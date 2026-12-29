@@ -30,6 +30,9 @@ type ReplicaVerificationStats struct {
 // replica monitor
 const replicaStream = "replica_cmds"
 
+// read buffer for replica_cmds, where one line is one block
+const replicaBufferMB = 8
+
 type ReplicaMonitor struct {
 	parser     *replica.Parser
 	dataDir    string
@@ -47,9 +50,9 @@ type ReplicaMonitor struct {
 // creates a new streaming replica monitor
 func NewReplicaMonitor(cfg *config.Config) *ReplicaMonitor {
 	return &ReplicaMonitor{
-		parser:     replica.NewParser(cfg.ReplicaBufferSize),
+		parser:     replica.NewParser(replicaBufferMB),
 		dataDir:    filepath.Join(cfg.NodeHome, "data", "replica_cmds"),
-		bufferSize: cfg.ReplicaBufferSize * 1024 * 1024, // Convert MB to bytes
+		bufferSize: replicaBufferMB * 1024 * 1024, // Convert MB to bytes
 		verificationStats: ReplicaVerificationStats{
 			ActionCounts: make(map[string]int64),
 		},

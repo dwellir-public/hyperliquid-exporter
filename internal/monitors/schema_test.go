@@ -53,6 +53,9 @@ var schemaStreams = map[string]func(t *testing.T, line []byte) error{
 		if err != nil {
 			return err
 		}
+		if m.Malformed > 0 {
+			return fmt.Errorf("%d unreadable bundle(s) or action(s)", m.Malformed)
+		}
 		if n := m.ActionCounts[actiontypes.Other]; n > 0 {
 			return fmt.Errorf("%d action(s) of unknown type; extend internal/actiontypes", n)
 		}

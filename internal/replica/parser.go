@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -109,10 +110,12 @@ func (p *Parser) ExtractMetrics(block *ReplicaBlock) (*BlockMetrics, error) {
 	operationCounts := make(map[string]int)
 	totalActions := 0
 	totalOperations := 0
+	malformed := 0
 
 	// parse signed action bundles more efficiently
 	if len(block.ABCIBlock.SignedActionBundles) > 0 {
-		if err := p.parseActionBundles(block.ABCIBlock.SignedActionBundles, actionCounts, operationCounts, &totalActions, &totalOperations); err != nil {
+		malformed, err = p.parseActionBundles(block.ABCIBlock.SignedActionBundles, actionCounts, operationCounts, &totalActions, &totalOperations)
+		if err != nil {
 			return nil, fmt.Errorf("parse action bundles: %w", err)
 		}
 	}
@@ -131,16 +134,19 @@ func (p *Parser) ExtractMetrics(block *ReplicaBlock) (*BlockMetrics, error) {
 		ActionCounts:    actionCounts,
 		TotalOperations: totalOperations,
 		OperationCounts: operationCounts,
+		Malformed:       malformed,
 		ProcessDuration: time.Since(start),
 	}, nil
 }
 
-// parses action bundles more efficiently
-func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, operationCounts map[string]int, totalActions, totalOperations *int) error {
+// parses action bundles more efficiently. malformed counts the bundles that
+// were skipped and the actions that were counted as "other" because their
+// type could not be read.
+func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, operationCounts map[string]int, totalActions, totalOperations *int) (malformed int, err error) {
 	// parse into array of arrays to match the actual structure: [[hash, bundle], ...]
 	var bundles []json.RawMessage
 	if err := json.Unmarshal(bundlesJSON, &bundles); err != nil {
-		return fmt.Errorf("unmarshal bundles: %w", err)
+		return 0, fmt.Errorf("unmarshal bundles: %w", err)
 	}
 
 	// process each bundle pair
@@ -148,32 +154,39 @@ func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, o
 		// each bundle is an array with 2 elements: [hash, bundleData]
 		var pair []json.RawMessage
 		if err := json.Unmarshal(bundlePair, &pair); err != nil {
+			malformed++
 			continue
 		}
 
 		if len(pair) < 2 {
+			malformed++
 			continue
 		}
 
 		// parse the second element which contains the bundle data
 		var bundleData struct {
-			SignedActions []struct {
-				Action struct {
-					Type     string          `json:"type"`
-					Orders   json.RawMessage `json:"orders,omitempty"`
-					Cancels  json.RawMessage `json:"cancels,omitempty"`
-					Modifies json.RawMessage `json:"modifies,omitempty"`
-				} `json:"action"`
-			} `json:"signed_actions"`
+			SignedActions []signedAction `json:"signed_actions"`
 		}
 
-		if err := json.Unmarshal(pair[1], &bundleData); err != nil {
+		// a type mismatch leaves only the offending value empty and the rest
+		// decoded, so one bad action does not cost the others in its bundle
+		err := json.Unmarshal(pair[1], &bundleData)
+		var mismatch *json.UnmarshalTypeError
+		if err != nil && (!errors.As(err, &mismatch) || len(bundleData.SignedActions) == 0) {
+			malformed++
 			continue
 		}
 
 		// process signed actions
 		for _, sa := range bundleData.SignedActions {
-			actionType, _ := actiontypes.Normalize(sa.Action.Type)
+			action := sa.Action
+			if action.Type == "" {
+				action = sa.Compact
+			}
+			if action.Type == "" {
+				malformed++
+			}
+			actionType, _ := actiontypes.Normalize(action.Type)
 
 			actionCounts[actionType]++
 			*totalActions++
@@ -182,15 +195,15 @@ func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, o
 			operationCount := 1
 			switch actionType {
 			case ActionTypeOrder, ActionTypeTwapOrder:
-				if n, ok := countJSONArrayElements(sa.Action.Orders); ok {
+				if n, ok := countJSONArrayElements(action.Orders); ok {
 					operationCount = n
 				}
 			case ActionTypeCancel, ActionTypeCancelByCloid:
-				if n, ok := countJSONArrayElements(sa.Action.Cancels); ok {
+				if n, ok := countJSONArrayElements(action.Cancels); ok {
 					operationCount = n
 				}
 			case ActionTypeBatchModify:
-				if n, ok := countJSONArrayElements(sa.Action.Modifies); ok {
+				if n, ok := countJSONArrayElements(action.Modifies); ok {
 					operationCount = n
 				}
 			}
@@ -200,7 +213,25 @@ func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, o
 		}
 	}
 
-	return nil
+	return malformed, nil
+}
+
+// signedAction is one signed_actions entry, in either the full shape
+// {"action":{...}} or the compact one {"a":{...},"A":{...}}. Auth is bound only
+// because encoding/json matches keys case-insensitively: without it the A
+// object would overwrite Compact.
+type signedAction struct {
+	Action  actionBody      `json:"action"`
+	Compact actionBody      `json:"a"`
+	Auth    json.RawMessage `json:"A"`
+}
+
+// actionBody holds the action fields the metrics need.
+type actionBody struct {
+	Type     string          `json:"type"`
+	Orders   json.RawMessage `json:"orders"`
+	Cancels  json.RawMessage `json:"cancels"`
+	Modifies json.RawMessage `json:"modifies"`
 }
 
 // counts elements in a JSON array. ok is false when data is absent or not

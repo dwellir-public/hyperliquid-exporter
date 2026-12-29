@@ -36,33 +36,6 @@ type HardforkInfo struct {
 	Round   int64 `json:"round"`
 }
 
-// represents a bundle of signed actions
-type ActionBundle struct {
-	Broadcaster      string         `json:"broadcaster"`
-	BroadcasterNonce int64          `json:"broadcaster_nonce"`
-	SignedActions    []SignedAction `json:"signed_actions"`
-}
-
-// represents a single signed action
-type SignedAction struct {
-	Signature Signature `json:"signature"`
-	Action    Action    `json:"action"`
-	Nonce     int64     `json:"nonce"`
-}
-
-// contains the cryptographic signature
-type Signature struct {
-	R string `json:"r"`
-	S string `json:"s"`
-	V int    `json:"v"`
-}
-
-// represents a blockchain action
-type Action struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"-"` // Type-specific data
-}
-
 // common action types
 const (
 	ActionTypeOrder             = "order"
@@ -98,18 +71,4 @@ type BlockMetrics struct {
 	OperationCounts map[string]int // new: operations by type
 	Malformed       int            // bundles or actions that could not be fully read
 	ProcessDuration time.Duration
-}
-
-// represents a parsed action bundle
-type ParsedBundle struct {
-	Broadcaster string
-	Actions     []ParsedAction
-}
-
-// represents a parsed action with type information
-type ParsedAction struct {
-	Type      string
-	Signature Signature
-	Nonce     int64
-	// add type-specific fields as needed
 }

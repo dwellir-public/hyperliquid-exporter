@@ -20,6 +20,7 @@ Ports upstream v4.1.19 to v4.1.20.
 ### Fixed
 
 - Core block, gossip and peer traffic metrics stayed missing until a restart when the exporter started before hl-node had created their directories
+- `--node-home` did not reach the replica monitor, so with `--replica-metrics` the replica and proposer metrics stayed missing unless `NODE_HOME` was set too
 - Replica actions in hl-node's compact format were counted as single `other` operations; they now count under their own type
 - One malformed action no longer drops every other action in its bundle from the replica metrics
 - `setAuthState`, `approveAgentAndIp`, `setAgentApprovedIp` and `setBroadcasterValidator` actions were counted as `other`; they now have their own `type` label under the `settings` category

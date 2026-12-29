@@ -117,7 +117,7 @@ func Start(ctx context.Context, cfg config.Config) {
 
 	if cfg.EnableReplicaMetrics {
 		logger.InfoComponent("replica", "Initializing replica commands monitor (streaming)...")
-		replicaMonitor := monitors.NewReplicaMonitor(cfg.ReplicaDataDir, cfg.ReplicaBufferSize)
+		replicaMonitor := monitors.NewReplicaMonitor(&cfg)
 		safego.Go("replica", func() {
 			if err := replicaMonitor.Start(monitorCtx); err != nil {
 				replicaErrCh <- err

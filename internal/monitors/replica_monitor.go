@@ -3,10 +3,12 @@ package monitors
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/validaoxyz/hyperliquid-exporter/internal/actiontypes"
+	"github.com/validaoxyz/hyperliquid-exporter/internal/config"
 	"github.com/validaoxyz/hyperliquid-exporter/internal/logger"
 	"github.com/validaoxyz/hyperliquid-exporter/internal/metrics"
 	"github.com/validaoxyz/hyperliquid-exporter/internal/replica"
@@ -43,11 +45,11 @@ type ReplicaMonitor struct {
 }
 
 // creates a new streaming replica monitor
-func NewReplicaMonitor(dataDir string, bufferSize int) *ReplicaMonitor {
+func NewReplicaMonitor(cfg *config.Config) *ReplicaMonitor {
 	return &ReplicaMonitor{
-		parser:     replica.NewParser(bufferSize),
-		dataDir:    dataDir,
-		bufferSize: bufferSize * 1024 * 1024, // Convert MB to bytes
+		parser:     replica.NewParser(cfg.ReplicaBufferSize),
+		dataDir:    filepath.Join(cfg.NodeHome, "data", "replica_cmds"),
+		bufferSize: cfg.ReplicaBufferSize * 1024 * 1024, // Convert MB to bytes
 		verificationStats: ReplicaVerificationStats{
 			ActionCounts: make(map[string]int64),
 		},

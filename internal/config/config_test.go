@@ -71,9 +71,6 @@ func TestEnvVarOverride(t *testing.T) {
 	if cfg.NodeHome != "/custom/node" {
 		t.Errorf("NodeHome = %q, want /custom/node", cfg.NodeHome)
 	}
-	if want := "/custom/node/data/replica_cmds"; cfg.ReplicaDataDir != want {
-		t.Errorf("ReplicaDataDir = %q, want %q", cfg.ReplicaDataDir, want)
-	}
 }
 
 func TestFlagOverridesEnvVar(t *testing.T) {
@@ -126,20 +123,6 @@ func TestValidatorRTTFalse(t *testing.T) {
 	cfg := LoadConfig(&Flags{EnableValidatorRTT: new(false)})
 	if cfg.EnableValidatorRTT {
 		t.Error("EnableValidatorRTT should be false")
-	}
-}
-
-func TestReplicaDataDirDerived(t *testing.T) {
-	isolateEnv(t)
-	t.Setenv("HOME", "/h")
-	t.Setenv("NODE_HOME", "/mynode")
-	t.Setenv("BINARY_HOME", "")
-	t.Setenv("NODE_BINARY", "")
-
-	cfg := LoadConfig(&Flags{})
-
-	if want := "/mynode/data/replica_cmds"; cfg.ReplicaDataDir != want {
-		t.Errorf("ReplicaDataDir = %q, want %q", cfg.ReplicaDataDir, want)
 	}
 }
 

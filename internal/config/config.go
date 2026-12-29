@@ -20,7 +20,6 @@ type Config struct {
 	UseLiveState           bool
 	LiveStateCheckInterval time.Duration // How often to check for updates
 	EnableReplicaMetrics   bool
-	ReplicaDataDir         string
 	ReplicaBufferSize      int
 	EnableValidatorRTT     bool
 	EnablePeerLatency      bool
@@ -44,7 +43,6 @@ type Flags struct {
 	EnableCoreTxMetrics  bool
 	UseLiveState         bool
 	EnableReplicaMetrics bool
-	ReplicaDataDir       string
 	ReplicaBufferSize    int
 	EnableValidatorRTT   *bool // to distinguish between not set and false
 	EnablePeerLatency    *bool
@@ -83,9 +81,6 @@ func LoadConfig(flags *Flags) Config {
 		nodeBinary = binaryHome + "/hl-node"
 	}
 
-	// always use default replica data dir
-	replicaDataDir := nodeHome + "/data/replica_cmds"
-
 	// always default buffer size
 	replicaBufferSize := 8 // 8MB default
 
@@ -95,7 +90,6 @@ func LoadConfig(flags *Flags) Config {
 			BinaryHome:             binaryHome,
 			NodeBinary:             nodeBinary,
 			LiveStateCheckInterval: 5 * time.Second,
-			ReplicaDataDir:         replicaDataDir,
 			ReplicaBufferSize:      replicaBufferSize,
 		}
 	}
@@ -111,7 +105,6 @@ func LoadConfig(flags *Flags) Config {
 		UseLiveState:           flags.UseLiveState,
 		LiveStateCheckInterval: 5 * time.Second,
 		EnableReplicaMetrics:   flags.EnableReplicaMetrics,
-		ReplicaDataDir:         replicaDataDir,
 		ReplicaBufferSize:      replicaBufferSize,
 		EnableValidatorRTT:     false,
 		EnableProcess:          flags.EnableProcess,

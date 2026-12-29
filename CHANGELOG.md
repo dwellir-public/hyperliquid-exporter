@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-29
+
 Ports upstream v4.1.19 to v4.1.20.
 
 ### Changed
@@ -372,7 +374,8 @@ Initial release post-fork.
 - `--disable-prom` flag (Prometheus now always enabled)
 - `hl_evm_transactions_total` metric (replaced by `hl_evm_tx_type_total`)
 
-[Unreleased]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.3...HEAD
+[Unreleased]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.4...HEAD
+[2.6.4]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.3...v2.6.4
 [2.6.3]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.0...v2.6.1

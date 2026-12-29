@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -168,11 +167,11 @@ func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, o
 			SignedActions []signedAction `json:"signed_actions"`
 		}
 
-		// a type mismatch leaves only the offending value empty and the rest
-		// decoded, so one bad action does not cost the others in its bundle
-		err := json.Unmarshal(pair[1], &bundleData)
-		var mismatch *json.UnmarshalTypeError
-		if err != nil && (!errors.As(err, &mismatch) || len(bundleData.SignedActions) == 0) {
+		// the error is ignored on purpose: the bytes are already valid JSON, so
+		// it can only be a type mismatch, which leaves the offending value empty
+		// and the rest decoded. One bad action must not cost its whole bundle.
+		_ = json.Unmarshal(pair[1], &bundleData)
+		if bundleData.SignedActions == nil {
 			malformed++
 			continue
 		}
@@ -183,31 +182,14 @@ func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, o
 			if action.Type == "" {
 				action = sa.Compact
 			}
-			if action.Type == "" {
+			actionType, _ := actiontypes.Normalize(action.Type)
+			operationCount, ok := countOperations(actionType, action)
+			if action.Type == "" || !ok {
 				malformed++
 			}
-			actionType, _ := actiontypes.Normalize(action.Type)
 
 			actionCounts[actionType]++
 			*totalActions++
-
-			// count operations based on action type
-			operationCount := 1
-			switch actionType {
-			case ActionTypeOrder, ActionTypeTwapOrder:
-				if n, ok := countJSONArrayElements(action.Orders); ok {
-					operationCount = n
-				}
-			case ActionTypeCancel, ActionTypeCancelByCloid:
-				if n, ok := countJSONArrayElements(action.Cancels); ok {
-					operationCount = n
-				}
-			case ActionTypeBatchModify:
-				if n, ok := countJSONArrayElements(action.Modifies); ok {
-					operationCount = n
-				}
-			}
-
 			operationCounts[actionType] += operationCount
 			*totalOperations += operationCount
 		}
@@ -232,6 +214,26 @@ type actionBody struct {
 	Orders   json.RawMessage `json:"orders"`
 	Cancels  json.RawMessage `json:"cancels"`
 	Modifies json.RawMessage `json:"modifies"`
+}
+
+// countOperations returns how many operations an action carries. ok is false
+// when a batched action has no readable list; it then counts as one.
+func countOperations(actionType string, action actionBody) (count int, ok bool) {
+	var list json.RawMessage
+	switch actionType {
+	case ActionTypeOrder:
+		list = action.Orders
+	case ActionTypeCancel, ActionTypeCancelByCloid:
+		list = action.Cancels
+	case ActionTypeBatchModify:
+		list = action.Modifies
+	default:
+		return 1, true
+	}
+	if n, ok := countJSONArrayElements(list); ok {
+		return n, true
+	}
+	return 1, false
 }
 
 // counts elements in a JSON array. ok is false when data is absent or not

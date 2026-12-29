@@ -238,6 +238,9 @@ func TestBundleMalformedSkipped(t *testing.T) {
 		["short"],
 		["hash1", 7],
 		["hash1", {"signed_actions": 7}],
+		["hash1", {"signed_actions": null}],
+		["hash1", {"renamed": [{"action": {"type": "noop"}}]}],
+		["empty", {"signed_actions": []}],
 		["hash2", {
 			"signed_actions": [
 				{"action": {"type": "order", "orders": [{"o":1}]}}
@@ -253,8 +256,8 @@ func TestBundleMalformedSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if malformed != 4 {
-		t.Errorf("malformed = %d, want 4", malformed)
+	if malformed != 6 {
+		t.Errorf("malformed = %d, want 6", malformed)
 	}
 	if totalActions != 1 {
 		t.Errorf("totalActions = %d, want 1 (malformed should be skipped)", totalActions)
@@ -368,6 +371,12 @@ func TestExtractSignedActionShapes(t *testing.T) {
 			actions: `{"a":{"type":"futureAction"},"A":{}}`,
 			counts:  map[string]int{"other": 1},
 			ops:     map[string]int{"other": 1},
+		},
+		"unreadable operation list counts as one": {
+			actions:   `{"a":{"type":"batchModify","modifies":false},"A":{}},{"a":{"type":"order","o":[{},{}]},"A":{}},{"a":{"type":"twapOrder","twap":{}},"A":{}}`,
+			counts:    map[string]int{"batchModify": 1, "order": 1, "twapOrder": 1},
+			ops:       map[string]int{"batchModify": 1, "order": 1, "twapOrder": 1},
+			malformed: 2,
 		},
 		"unreadable actions keep the rest of the bundle": {
 			actions:   `{"action":{"type":"noop"}},{"action":42},{"a":{"type":7},"A":{}},{"A":{"type":"noop"}},{"x":{"type":"noop"}},9`,

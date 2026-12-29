@@ -182,7 +182,6 @@ func (r *Resolver) makeAPICall(ctx context.Context, endpoint string, request any
 	url := r.baseURL + endpoint
 
 	// retry with exponential backoff
-	var resp *http.Response
 	var lastErr error
 
 	for attempt := range 3 {
@@ -203,7 +202,7 @@ func (r *Resolver) makeAPICall(ctx context.Context, endpoint string, request any
 		}
 		req.Header.Set("Content-Type", "application/json")
 
-		resp, err = r.client.Do(req)
+		resp, err := r.client.Do(req)
 		if err != nil {
 			lastErr = fmt.Errorf("request failed: %w", err)
 			continue

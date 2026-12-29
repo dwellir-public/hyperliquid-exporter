@@ -3,10 +3,14 @@ package hyperliquidapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -241,4 +245,36 @@ func TestGetValidatorSummariesNoCache500(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when no cache and server fails")
 	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+// An error status followed by a transport failure on the last attempt must
+// return an error, not panic and end the validator monitor.
+func TestGetValidatorSummariesErrorStatusThenTransportFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		errReset := errors.New("connection reset")
+		attempts := 0
+		r := NewResolver("mainnet")
+		r.client = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			attempts++
+			if attempts < 3 {
+				return &http.Response{
+					StatusCode: http.StatusBadGateway,
+					Body:       io.NopCloser(strings.NewReader("bad gateway")),
+				}, nil
+			}
+			return nil, errReset
+		})}
+
+		_, err := r.GetValidatorSummaries(t.Context(), false)
+		if !errors.Is(err, errReset) {
+			t.Fatalf("got error %v, want %v", err, errReset)
+		}
+		if attempts != 3 {
+			t.Fatalf("got %d attempts, want 3", attempts)
+		}
+	})
 }

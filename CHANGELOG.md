@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Validator metrics stopped updating until a restart when a Hyperliquid API request got an error status and its last retry got no response
+
 ## [2.6.4] - 2026-12-29
 
 Ports upstream v4.1.19 to v4.1.20.

@@ -138,9 +138,9 @@ func (p *Parser) ExtractMetrics(block *ReplicaBlock) (*BlockMetrics, error) {
 	}, nil
 }
 
-// parses action bundles more efficiently. malformed counts the bundles that
-// were skipped and the actions that were counted as "other" because their
-// type could not be read.
+// parses action bundles more efficiently. malformed counts skipped bundles,
+// actions without a readable type (counted as "other") and batched actions
+// without a readable list (counted as one operation).
 func (p *Parser) parseActionBundles(bundlesJSON json.RawMessage, actionCounts, operationCounts map[string]int, totalActions, totalOperations *int) (malformed int, err error) {
 	// parse into array of arrays to match the actual structure: [[hash, bundle], ...]
 	var bundles []json.RawMessage

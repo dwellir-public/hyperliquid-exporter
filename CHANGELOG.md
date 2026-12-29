@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.5] - 2026-12-29
+
 ### Fixed
 
 - Validator metrics stopped updating until a restart when a Hyperliquid API request got an error status and its last retry got no response
@@ -378,7 +380,8 @@ Initial release post-fork.
 - `--disable-prom` flag (Prometheus now always enabled)
 - `hl_evm_transactions_total` metric (replaced by `hl_evm_tx_type_total`)
 
-[Unreleased]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.4...HEAD
+[Unreleased]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.5...HEAD
+[2.6.5]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.4...v2.6.5
 [2.6.4]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.3...v2.6.4
 [2.6.3]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/dwellir-public/hyperliquid-exporter/compare/v2.6.1...v2.6.2
